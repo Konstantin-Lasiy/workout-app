@@ -268,11 +268,16 @@ struct FinishWorkoutSheet: View {
                 if uncompletedSetCount > 0 || wouldSaveNothing {
                     Section {
                         if uncompletedSetCount > 0 {
-                            Picker("Unfinished sets", selection: $completeUnfinished) {
-                                Text("Discard").tag(false)
-                                Text("Complete").tag(true)
+                            unfinishedOptionRow(title: "Discard them", isSelected: !completeUnfinished) {
+                                completeUnfinished = false
                             }
-                            .pickerStyle(.segmented)
+                            unfinishedOptionRow(title: "Mark them complete", isSelected: completeUnfinished) {
+                                completeUnfinished = true
+                            }
+                        }
+                    } header: {
+                        if uncompletedSetCount > 0 {
+                            Text(questionHeader)
                         }
                     } footer: {
                         Text(footerText)
@@ -308,16 +313,42 @@ struct FinishWorkoutSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        // Full height from the moment it opens — everything the user needs to
+        // decide (numbers, the unfinished-sets question, the action) should be
+        // on screen at once, with no half-height stop to drag past first.
+        .presentationDetents([.large])
+    }
+
+    /// "What should we do with the 1 unfinished set?" / "...the 3 unfinished sets?"
+    private var questionHeader: String {
+        "What should we do with the \(uncompletedSetCount) unfinished "
+            + (uncompletedSetCount == 1 ? "set" : "sets") + "?"
     }
 
     private var footerText: String {
         let unfinishedPart: String? = uncompletedSetCount > 0
-            ? "\(uncompletedSetCount) unfinished \(uncompletedSetCount == 1 ? "set" : "sets") "
-                + (completeUnfinished ? "will be marked complete and counted." : "will be discarded.")
+            ? (completeUnfinished
+                ? "They'll be saved as completed at finish time."
+                : "Discarded sets won't count toward volume or history.")
             : nil
         let emptyPart = wouldSaveNothing ? "No completed sets — nothing will be saved." : nil
         return [unfinishedPart, emptyPart].compactMap { $0 }.joined(separator: " ")
+    }
+
+    private func unfinishedOptionRow(title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack {
+                Text(title)
+                    .foregroundStyle(Tokens.Colors.primaryText)
+                Spacer()
+                if isSelected {
+                    Image(systemName: "checkmark")
+                        .foregroundStyle(Tokens.Colors.accent)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     private func row(_ title: String, _ value: String, _ symbol: String) -> some View {
