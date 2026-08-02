@@ -89,29 +89,11 @@ struct ExerciseDetailView: View {
         case .about:
             AboutSection(exercise: exercise)
         case .history:
-            // INTEGRATION: History workstream — replace with per-exercise
-            // session history (sets/reps/weight per past workout).
-            EmptyStateView(
-                title: "No History Yet",
-                systemImage: "clock.arrow.circlepath",
-                message: "Sets you log for this exercise will show up here."
-            )
+            ExerciseHistorySection(exerciseID: exercise.id)
         case .charts:
-            // INTEGRATION: Analytics workstream — replace with Swift Charts
-            // for 1RM estimate, total volume and best set over time.
-            EmptyStateView(
-                title: "No Charts Yet",
-                systemImage: "chart.xyaxis.line",
-                message: "Progress charts will appear once you have logged history."
-            )
+            ExerciseChartsView(exerciseID: exercise.id, exerciseName: exercise.name, includesRecords: false)
         case .prs:
-            // INTEGRATION: Analytics workstream — replace with detected PRs
-            // (heaviest weight, best 1RM, best set volume) via `PRDetector`.
-            EmptyStateView(
-                title: "No Personal Records Yet",
-                systemImage: "trophy",
-                message: "PRs will show up here once you beat one."
-            )
+            PRSummaryView(exerciseID: exercise.id, showsHeader: false)
         }
     }
 
@@ -185,6 +167,86 @@ struct ExerciseDetailView: View {
             modelContext.delete(exercise)
             try? modelContext.save()
             dismiss()
+        }
+    }
+}
+
+/// The "History" tab: every finished session that logged a completed set of
+/// this exercise, newest first, each set shown as `135 lb × 8`.
+///
+/// Built from `WorkoutSet` directly rather than going through
+/// `ProgressAggregator` — that pipeline answers "what is the trend", this tab
+/// answers "what did I actually do that day", so the raw sets are the right
+/// shape.
+private struct ExerciseHistorySection: View {
+    let exerciseID: String
+
+    @Environment(AppSettings.self) private var settings
+    @Query private var workoutExercises: [WorkoutExercise]
+
+    init(exerciseID: String) {
+        self.exerciseID = exerciseID
+        let id = exerciseID
+        _workoutExercises = Query(
+            filter: #Predicate<WorkoutExercise> { $0.exerciseID == id },
+            sort: \.order
+        )
+    }
+
+    private struct Session: Identifiable {
+        let id: PersistentIdentifier
+        let date: Date
+        let sets: [WorkoutSet]
+    }
+
+    /// One row per finished session that logged at least one completed set,
+    /// most recent first.
+    private var sessions: [Session] {
+        workoutExercises
+            .compactMap { exercise -> Session? in
+                guard let workout = exercise.workout, let finishedAt = workout.finishedAt else { return nil }
+                let completed = exercise.orderedSets.filter(\.isCompleted)
+                guard !completed.isEmpty else { return nil }
+                return Session(id: exercise.persistentModelID, date: finishedAt, sets: completed)
+            }
+            .sorted { $0.date > $1.date }
+    }
+
+    var body: some View {
+        if sessions.isEmpty {
+            EmptyStateView(
+                title: "No History Yet",
+                systemImage: "clock.arrow.circlepath",
+                message: "Sets you log for this exercise will show up here."
+            )
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, Tokens.Spacing.xl)
+        } else {
+            VStack(alignment: .leading, spacing: Tokens.Spacing.lg) {
+                ForEach(sessions) { session in
+                    VStack(alignment: .leading, spacing: Tokens.Spacing.sm) {
+                        Text(ProgressFormat.mediumDate(session.date))
+                            .font(Tokens.TypeStyle.sectionTitle)
+                        VStack(alignment: .leading, spacing: Tokens.Spacing.xs) {
+                            ForEach(Array(session.sets.enumerated()), id: \.element.persistentModelID) { index, set in
+                                HStack(spacing: Tokens.Spacing.sm) {
+                                    SetTypeBadge(setType: set.setType, setNumber: index + 1)
+                                    Text(
+                                        ProgressFormat.setDescription(
+                                            weightKg: set.weightKg,
+                                            reps: set.reps,
+                                            unit: settings.displayUnit
+                                        )
+                                    )
+                                    .font(Tokens.TypeStyle.numeric)
+                                    .foregroundStyle(Tokens.Colors.secondaryText)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }
