@@ -166,46 +166,86 @@ final class WorkoutSession {
 
     /// What finishing right now would record. Computed before the tidy-up in
     /// `finish(in:)` so the confirmation shows what the user actually did.
-    func summary(for workout: Workout, now: Date = .now) -> WorkoutSummary {
-        WorkoutSummary(
+    ///
+    /// - Parameter completingUnfinished: When `true`, reflects the alternate
+    ///   policy where unfinished sets are marked complete instead of
+    ///   discarded — every set (and every exercise that has one) counts, not
+    ///   just the ones already ticked off. Lets `FinishWorkoutSheet` show live
+    ///   numbers for both choices without touching the store.
+    func summary(for workout: Workout, now: Date = .now, completingUnfinished: Bool = false) -> WorkoutSummary {
+        guard completingUnfinished else {
+            return WorkoutSummary(
+                name: workout.name,
+                duration: workout.duration(now: now),
+                totalVolumeKg: workout.totalVolumeKg,
+                completedSetCount: workout.completedSetCount,
+                exerciseCount: workout.orderedExercises.count(where: { exercise in
+                    exercise.orderedSets.contains(where: \.isCompleted)
+                })
+            )
+        }
+
+        var totalVolumeKg = 0.0
+        var setCount = 0
+        var exerciseCount = 0
+        for exercise in workout.orderedExercises {
+            let sets = exercise.orderedSets
+            guard !sets.isEmpty else { continue }
+            exerciseCount += 1
+            setCount += sets.count
+            totalVolumeKg += sets.reduce(0) { partial, set in
+                set.setType.countsTowardVolume ? partial + set.volumeKg : partial
+            }
+        }
+        return WorkoutSummary(
             name: workout.name,
             duration: workout.duration(now: now),
-            totalVolumeKg: workout.totalVolumeKg,
-            completedSetCount: workout.completedSetCount,
-            exerciseCount: workout.orderedExercises.count(where: { exercise in
-                exercise.orderedSets.contains(where: \.isCompleted)
-            })
+            totalVolumeKg: totalVolumeKg,
+            completedSetCount: setCount,
+            exerciseCount: exerciseCount
         )
     }
 
     /// Ends the workout and files it as history.
     ///
-    /// Sets the user never ticked off are deleted, and any exercise left with
-    /// nothing completed goes with them — otherwise blank rows would surface
-    /// later as a "previous" performance of nothing.
+    /// - Parameter completingUnfinished: The fate of sets the user never
+    ///   ticked off. `false` (default) is the original behaviour: they're
+    ///   deleted, and any exercise left with nothing completed goes with
+    ///   them — otherwise blank rows would surface later as a "previous"
+    ///   performance of nothing. `true` marks them complete instead, so they
+    ///   count toward volume, stats, and the HealthKit export just like any
+    ///   other set.
     @discardableResult
-    func finish(in context: ModelContext) -> WorkoutSummary? {
+    func finish(in context: ModelContext, completingUnfinished: Bool = false) -> WorkoutSummary? {
         guard let workout = resolveActiveWorkout(in: context) else {
             reset()
             return nil
         }
-        let summary = summary(for: workout)
+        let finishedAt = Date.now
+        let summary = summary(for: workout, now: finishedAt, completingUnfinished: completingUnfinished)
 
         for exercise in workout.orderedExercises {
-            let completed = exercise.orderedSets.filter(\.isCompleted)
-            for set in exercise.orderedSets where !set.isCompleted {
-                context.delete(set)
-            }
-            if completed.isEmpty {
-                context.delete(exercise)
+            if completingUnfinished {
+                for set in exercise.orderedSets where !set.isCompleted {
+                    set.isCompleted = true
+                    set.completedAt = finishedAt
+                }
+                WorkoutSequencing.renumber(exercise.orderedSets)
             } else {
-                WorkoutSequencing.renumber(completed)
+                let completed = exercise.orderedSets.filter(\.isCompleted)
+                for set in exercise.orderedSets where !set.isCompleted {
+                    context.delete(set)
+                }
+                if completed.isEmpty {
+                    context.delete(exercise)
+                } else {
+                    WorkoutSequencing.renumber(completed)
+                }
             }
         }
         WorkoutSequencing.renumber(workout.orderedExercises.filter { !$0.isDeleted })
         WorkoutSequencing.pruneEmptySupersetGroups(in: workout)
 
-        let finishedAt = Date.now
         workout.finishedAt = finishedAt
         try? context.save()
 

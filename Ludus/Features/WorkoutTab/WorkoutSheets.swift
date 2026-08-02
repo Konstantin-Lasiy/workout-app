@@ -226,13 +226,28 @@ struct RPEPickerSheet: View {
 // MARK: - Finish
 
 /// Confirmation before a workout becomes history.
+///
+/// Two summaries come in from `WorkoutSession.summary(for:completingUnfinished:)`
+/// — one for each unfinished-sets policy — so flipping the local toggle below
+/// swaps between them instantly, with no store access from inside the sheet.
 struct FinishWorkoutSheet: View {
-    let summary: WorkoutSummary
+    /// What finishing records if unfinished sets are discarded (the default).
+    let discardSummary: WorkoutSummary
+    /// What finishing records if unfinished sets are marked complete instead.
+    let completingSummary: WorkoutSummary
     let unit: MassUnit
     let uncompletedSetCount: Int
-    let onFinish: () -> Void
+    let onFinish: (_ completingUnfinished: Bool) -> Void
+    let onCancelWorkout: () -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @State private var completeUnfinished = false
+
+    private var summary: WorkoutSummary { completeUnfinished ? completingSummary : discardSummary }
+
+    /// Nothing already ticked off, and the toggle isn't rescuing anything —
+    /// finishing right now would write an empty history entry.
+    private var wouldSaveNothing: Bool { discardSummary.completedSetCount == 0 && !completeUnfinished }
 
     var body: some View {
         NavigationStack {
@@ -250,26 +265,33 @@ struct FinishWorkoutSheet: View {
                     Text(summary.name)
                 }
 
-                if uncompletedSetCount > 0 {
+                if uncompletedSetCount > 0 || wouldSaveNothing {
                     Section {
-                        Label(
-                            "\(uncompletedSetCount) unfinished \(uncompletedSetCount == 1 ? "set" : "sets") will be discarded.",
-                            systemImage: "exclamationmark.triangle"
-                        )
-                        .font(Tokens.TypeStyle.rowSubtitle)
-                        .foregroundStyle(Tokens.Colors.warmup)
+                        if uncompletedSetCount > 0 {
+                            Picker("Unfinished sets", selection: $completeUnfinished) {
+                                Text("Discard").tag(false)
+                                Text("Complete").tag(true)
+                            }
+                            .pickerStyle(.segmented)
+                        }
+                    } footer: {
+                        Text(footerText)
+                            .foregroundStyle(wouldSaveNothing ? Tokens.Colors.warmup : Tokens.Colors.secondaryText)
                     }
                 }
-
             }
             // Pinned outside the List so it is visible at every detent — as a
             // list row it sat below the fold at `.medium` and forced a drag
             // up before the workout could be finished.
             .safeAreaInset(edge: .bottom) {
-                Button {
-                    onFinish()
+                Button(role: wouldSaveNothing ? .destructive : nil) {
+                    if wouldSaveNothing {
+                        onCancelWorkout()
+                    } else {
+                        onFinish(completeUnfinished)
+                    }
                 } label: {
-                    Text("Finish Workout")
+                    Text(wouldSaveNothing ? "Cancel Workout" : "Finish Workout")
                         .fontWeight(.semibold)
                         .frame(maxWidth: .infinity)
                 }
@@ -287,6 +309,15 @@ struct FinishWorkoutSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
+    }
+
+    private var footerText: String {
+        let unfinishedPart: String? = uncompletedSetCount > 0
+            ? "\(uncompletedSetCount) unfinished \(uncompletedSetCount == 1 ? "set" : "sets") "
+                + (completeUnfinished ? "will be marked complete and counted." : "will be discarded.")
+            : nil
+        let emptyPart = wouldSaveNothing ? "No completed sets — nothing will be saved." : nil
+        return [unfinishedPart, emptyPart].compactMap { $0 }.joined(separator: " ")
     }
 
     private func row(_ title: String, _ value: String, _ symbol: String) -> some View {

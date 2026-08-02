@@ -138,14 +138,20 @@ struct ActiveWorkoutView: View {
         }
         .sheet(isPresented: $finishing) {
             FinishWorkoutSheet(
-                summary: session.summary(for: workout),
+                discardSummary: session.summary(for: workout),
+                completingSummary: session.summary(for: workout, completingUnfinished: true),
                 unit: unit,
-                uncompletedSetCount: uncompletedSetCount
-            ) {
-                finishing = false
-                focus = nil
-                session.finish(in: context)
-            }
+                uncompletedSetCount: uncompletedSetCount,
+                onFinish: { completingUnfinished in
+                    finishing = false
+                    focus = nil
+                    session.finish(in: context, completingUnfinished: completingUnfinished)
+                },
+                onCancelWorkout: {
+                    finishing = false
+                    confirmingDiscard = true
+                }
+            )
         }
         .restTimerPresentation()
     }
