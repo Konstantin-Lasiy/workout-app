@@ -2,8 +2,9 @@ import LudusCore
 import LudusUI
 import SwiftUI
 
-/// One row for a template: name, an up-to-four-exercise summary line, and a
-/// relative last-performed date.
+/// One compact card for a template, sized to sit in a 2-column grid: name
+/// (1-2 lines), an up-to-three-exercise summary, and a relative
+/// last-performed date pinned to the bottom.
 struct TemplateCard: View {
     let template: WorkoutTemplate
     let finishedWorkouts: [Workout]
@@ -21,11 +22,11 @@ struct TemplateCard: View {
     private var summary: String {
         let exercises = template.orderedExercises
         guard !exercises.isEmpty else { return "No exercises yet" }
-        let shown = exercises.prefix(4).map { exercise in
-            "\(exercise.orderedSets.count)×\(exercise.exercise?.name ?? exercise.exerciseID)"
+        let shown = exercises.prefix(3).map { exercise in
+            exercise.exercise?.name ?? exercise.exerciseID
         }
         let text = shown.joined(separator: ", ")
-        return exercises.count > 4 ? text + "…" : text
+        return exercises.count > 3 ? text + "…" : text
     }
 
     private var lastPerformedText: String {
@@ -35,29 +36,52 @@ struct TemplateCard: View {
         return Self.relativeFormatter.localizedString(for: date, relativeTo: .now)
     }
 
+    /// The white "row card" fill an inset-grouped `List` normally draws
+    /// behind a row. `Tokens.Colors.secondaryBackground`
+    /// (`.secondarySystemBackground`) is meant to sit on `.systemBackground`
+    /// (plain white) and renders as the *same* gray as this tab's own
+    /// `.systemGroupedBackground` — using it here made the card invisible.
+    /// `.secondarySystemGroupedBackground` is the token actually meant to
+    /// sit on top of a grouped background, which is what every folder
+    /// section here does.
+    private static var cardBackground: Color {
+        #if os(iOS)
+        Color(uiColor: .secondarySystemGroupedBackground)
+        #else
+        Tokens.Colors.secondaryBackground
+        #endif
+    }
+
     var body: some View {
-        HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: Tokens.Spacing.xs) {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.xs) {
+            HStack(alignment: .top, spacing: Tokens.Spacing.xs) {
                 Text(template.name.isEmpty ? "Untitled Template" : template.name)
                     .font(Tokens.TypeStyle.rowTitle)
-                Text(summary)
-                    .font(Tokens.TypeStyle.rowSubtitle)
-                    .foregroundStyle(Tokens.Colors.secondaryText)
-                    .lineLimit(1)
-                Text(lastPerformedText)
-                    .font(Tokens.TypeStyle.caption)
-                    .foregroundStyle(Tokens.Colors.secondaryText)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+                if supersetGroupCount > 0 {
+                    Image(systemName: "link")
+                        .font(.caption)
+                        .foregroundStyle(Tokens.Colors.secondaryText)
+                        .accessibilityLabel("Includes a superset")
+                }
             }
-            Spacer()
-            if supersetGroupCount > 0 {
-                Image(systemName: "link")
-                    .font(.caption)
-                    .foregroundStyle(Tokens.Colors.secondaryText)
-                    .accessibilityLabel("Includes a superset")
-            }
+            Text(summary)
+                .font(Tokens.TypeStyle.rowSubtitle)
+                .foregroundStyle(Tokens.Colors.secondaryText)
+                .lineLimit(2)
+                .multilineTextAlignment(.leading)
+            Spacer(minLength: 0)
+            Text(lastPerformedText)
+                .font(Tokens.TypeStyle.caption)
+                .foregroundStyle(Tokens.Colors.secondaryText)
         }
-        .padding(.vertical, Tokens.Spacing.xs)
-        .contentShape(Rectangle())
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(Tokens.Spacing.sm)
+        .frame(height: 108, alignment: .top)
+        .background(Self.cardBackground, in: RoundedRectangle(cornerRadius: Tokens.Radius.large))
+        .contentShape(RoundedRectangle(cornerRadius: Tokens.Radius.large))
         .accessibilityElement(children: .combine)
     }
 }

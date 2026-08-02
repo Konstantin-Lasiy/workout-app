@@ -31,7 +31,7 @@ struct TemplateExerciseEditorView: View {
 
     var body: some View {
         Form {
-            Section("Target Sets") {
+            Section {
                 ForEach($exercise.sets) { $set in
                     TargetSetRow(set: $set, settings: settings)
                 }
@@ -42,6 +42,15 @@ struct TemplateExerciseEditorView: View {
                     exercise.sets.append(TemplateEditorView.DraftSet())
                 } label: {
                     Label("Add Set", systemImage: "plus")
+                }
+            } header: {
+                // `EditButton()` lives here, scoped to this section's
+                // reorder/delete affordances, rather than in the navigation
+                // bar where it read as though it applied to the whole form.
+                HStack {
+                    Text("Target Sets")
+                    Spacer()
+                    EditButton()
                 }
             }
 
@@ -72,9 +81,6 @@ struct TemplateExerciseEditorView: View {
         }
         .navigationTitle(exercise.exerciseName)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            EditButton()
-        }
     }
 
     private func nextSupersetGroup() -> Int {

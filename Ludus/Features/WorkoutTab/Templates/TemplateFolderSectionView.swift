@@ -31,6 +31,14 @@ struct TemplateFolderSectionView: View {
 
     private var isCollapsed: Bool { collapsedFolders.contains(title) }
 
+    /// Two flexible columns: a single card fills only the left slot rather
+    /// than stretching across the row, and long names wrap within their own
+    /// column instead of pushing the other card around.
+    private let gridColumns = [
+        GridItem(.flexible(), spacing: Tokens.Spacing.sm),
+        GridItem(.flexible(), spacing: Tokens.Spacing.sm),
+    ]
+
     var body: some View {
         Section {
             if !isCollapsed {
@@ -39,13 +47,33 @@ struct TemplateFolderSectionView: View {
                         .font(Tokens.TypeStyle.rowSubtitle)
                         .foregroundStyle(Tokens.Colors.secondaryText)
                 } else {
-                    ForEach(Array(templates.enumerated()), id: \.element.id) { index, template in
-                        TemplateCard(template: template, finishedWorkouts: finishedWorkouts)
-                            .onTapGesture { onPreview(template) }
-                            .contextMenu {
-                                contextMenuContent(for: template, index: index)
-                            }
+                    LazyVGrid(columns: gridColumns, spacing: Tokens.Spacing.sm) {
+                        ForEach(Array(templates.enumerated()), id: \.element.id) { index, template in
+                            TemplateCard(template: template, finishedWorkouts: finishedWorkouts)
+                                .onTapGesture { onPreview(template) }
+                                .contextMenu {
+                                    contextMenuContent(for: template, index: index)
+                                }
+                        }
                     }
+                    // Templates don't need the full width of the phone, so
+                    // they render as a compact 2-column grid rather than
+                    // full-width rows. The grid is a single List row; insets
+                    // are set explicitly (rather than left at the List's
+                    // default row insets) so the grid's outer edges line up
+                    // with the header and other rows in this section.
+                    .listRowInsets(EdgeInsets(
+                        top: Tokens.Spacing.xs,
+                        leading: Tokens.Spacing.lg,
+                        bottom: Tokens.Spacing.sm,
+                        trailing: Tokens.Spacing.lg
+                    ))
+                    // No enclosing section card behind the grid — each
+                    // `TemplateCard` is its own free-standing card (matching
+                    // the pre-grid look), sitting directly on the tab's
+                    // grouped background rather than nested inside a second,
+                    // section-level white background.
+                    .listRowBackground(Color.clear)
                 }
             }
         } header: {

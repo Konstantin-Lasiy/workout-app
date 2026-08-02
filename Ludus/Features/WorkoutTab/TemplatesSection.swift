@@ -109,13 +109,13 @@ struct TemplatesSection: View {
             }
         }
         .sheet(isPresented: $isCreatingTemplate) {
-            TemplateEditorView(existingTemplate: nil)
+            TemplateEditorView(existingTemplate: nil, folderStore: folderStore)
         }
         .sheet(item: $editingTemplate) { template in
-            TemplateEditorView(existingTemplate: template)
+            TemplateEditorView(existingTemplate: template, folderStore: folderStore)
         }
         .sheet(item: $previewingTemplate) { template in
-            TemplatePreviewView(template: template)
+            TemplatePreviewView(template: template, folderStore: folderStore)
         }
         .alert("New Folder", isPresented: $isCreatingFolder) {
             TextField("Folder Name", text: $newFolderName)

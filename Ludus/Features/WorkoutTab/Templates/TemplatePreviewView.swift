@@ -7,6 +7,7 @@ import SwiftUI
 /// the display unit, plus Edit and Start Workout actions.
 struct TemplatePreviewView: View {
     let template: WorkoutTemplate
+    let folderStore: TemplateFolderStore
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
@@ -57,7 +58,7 @@ struct TemplatePreviewView: View {
             }
         }
         .sheet(isPresented: $isEditing) {
-            TemplateEditorView(existingTemplate: template)
+            TemplateEditorView(existingTemplate: template, folderStore: folderStore)
         }
         .alert(
             "Workout In Progress",

@@ -16,6 +16,11 @@ import SwiftUI
 struct TemplateEditorView: View {
     /// Nil when creating a new template.
     let existingTemplate: WorkoutTemplate?
+    /// Shared with `TemplatesSection`. Folders created in this screen (see
+    /// `NewFolderScreen`) are staged in `pendingNewFolderNames` and only
+    /// flushed into this shared, `@Observable` store on `.onDisappear` — see
+    /// that property's doc comment for why mutating it any earlier is unsafe.
+    let folderStore: TemplateFolderStore
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
@@ -28,12 +33,20 @@ struct TemplateEditorView: View {
     @State private var folderName: String?
     @State private var exercises: [DraftExercise]
     @State private var isPickingExercise = false
-    @State private var isAddingFolder = false
-    @State private var newFolderName = ""
-    @State private var customFolderNames: [String] = []
+    /// Folder names created via "New Folder…" this session, staged locally
+    /// rather than written straight to `folderStore`. `folderStore` is the
+    /// same `@Observable` instance `TemplatesSection` holds, and it hosts
+    /// this whole sheet from inside a `List` row; mutating it while the sheet
+    /// is still up re-renders that row mid-presentation and can make SwiftUI
+    /// drop the sheet entirely (the same class of bug the `fullScreenCover`
+    /// comment in WorkoutTabView describes, just surfacing here as a spurious
+    /// dismiss instead of a dropped presentation). Flushed to `folderStore`
+    /// in `.onDisappear`, once the row is no longer mid-transition.
+    @State private var pendingNewFolderNames: [String] = []
 
-    init(existingTemplate: WorkoutTemplate?) {
+    init(existingTemplate: WorkoutTemplate?, folderStore: TemplateFolderStore) {
         self.existingTemplate = existingTemplate
+        self.folderStore = folderStore
         _name = State(initialValue: existingTemplate?.name ?? "")
         _notes = State(initialValue: existingTemplate?.notes ?? "")
         _folderName = State(initialValue: existingTemplate?.folderName)
@@ -42,7 +55,7 @@ struct TemplateEditorView: View {
 
     private var folderChoices: [String] {
         let existing = Set(allTemplates.compactMap(\.folderName))
-        return existing.union(customFolderNames)
+        return existing.union(folderStore.names).union(pendingNewFolderNames)
             .sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
     }
 
@@ -57,14 +70,32 @@ struct TemplateEditorView: View {
                     TextField("Name", text: $name)
                     TextField("Notes", text: $notes, axis: .vertical)
                         .lineLimit(2...4)
-                    Picker("Folder", selection: $folderName) {
-                        Text("My Templates").tag(String?.none)
-                        ForEach(folderChoices, id: \.self) { folder in
-                            Text(folder).tag(String?.some(folder))
+                    // A `Picker`/`.confirmationDialog`/`.alert` here — any
+                    // second modal presented from within this already-modal
+                    // sheet — reliably tore the whole sheet down the moment
+                    // it was dismissed (this sheet is hosted from inside a
+                    // `List` row in TemplatesSection; see the comment there
+                    // and on `pendingNewFolderNames`). A `NavigationLink`
+                    // push stays within this screen's own `NavigationStack`
+                    // instead of presenting a second view controller, and
+                    // doesn't reproduce the issue.
+                    NavigationLink {
+                        FolderPickerScreen(folderChoices: folderChoices, selection: $folderName)
+                    } label: {
+                        HStack {
+                            Text("Folder")
+                            Spacer()
+                            Text(folderName ?? "My Templates")
+                                .foregroundStyle(Tokens.Colors.secondaryText)
                         }
                     }
-                    Button {
-                        isAddingFolder = true
+                    NavigationLink {
+                        NewFolderScreen { newName in
+                            if !pendingNewFolderNames.contains(newName) {
+                                pendingNewFolderNames.append(newName)
+                            }
+                            folderName = newName
+                        }
                     } label: {
                         Label("New Folder…", systemImage: "folder.badge.plus")
                     }
@@ -90,7 +121,15 @@ struct TemplateEditorView: View {
                         Label("Add Exercise", systemImage: "plus")
                     }
                 } header: {
-                    Text("Exercises")
+                    // `EditButton()` lives here rather than in the navigation
+                    // bar: it only affects this list (reorder handles and
+                    // swipe-to-delete), and putting it in the screen-level
+                    // toolbar read as though it applied to the whole form.
+                    HStack {
+                        Text("Exercises")
+                        Spacer()
+                        EditButton()
+                    }
                 } footer: {
                     if exercises.isEmpty {
                         Text("Add at least one exercise.")
@@ -103,8 +142,7 @@ struct TemplateEditorView: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
                 }
-                ToolbarItemGroup(placement: .confirmationAction) {
-                    EditButton()
+                ToolbarItem(placement: .confirmationAction) {
                     Button("Save", action: save)
                         .disabled(isSaveDisabled)
                 }
@@ -116,20 +154,18 @@ struct TemplateEditorView: View {
                     }
                 }
             }
-            .alert("New Folder", isPresented: $isAddingFolder) {
-                TextField("Folder Name", text: $newFolderName)
-                Button("Cancel", role: .cancel) { newFolderName = "" }
-                Button("Add", action: addFolder)
-            }
         }
+        .onDisappear(perform: flushPendingFolders)
     }
 
-    private func addFolder() {
-        let trimmed = newFolderName.trimmingCharacters(in: .whitespacesAndNewlines)
-        newFolderName = ""
-        guard !trimmed.isEmpty else { return }
-        if !customFolderNames.contains(trimmed) { customFolderNames.append(trimmed) }
-        folderName = trimmed
+    /// Registers any folders created via "New Folder…" this session with the
+    /// shared store now that the sheet is fully gone — see
+    /// `pendingNewFolderNames`'s doc comment for why this can't happen any
+    /// earlier. Runs for every dismissal path (Save, Cancel, swipe-down).
+    private func flushPendingFolders() {
+        for name in pendingNewFolderNames {
+            folderStore.add(name)
+        }
     }
 
     private func save() {
@@ -265,6 +301,77 @@ private struct TemplateExerciseSummaryRow: View {
             Spacer()
             if let group = exercise.supersetGroup {
                 SupersetBadge(group: group)
+            }
+        }
+    }
+}
+
+/// Pushed (not presented) from `TemplateEditorView` — see the comment on its
+/// "Folder" `NavigationLink` for why this is a push rather than a `Picker`.
+private struct FolderPickerScreen: View {
+    let folderChoices: [String]
+    @Binding var selection: String?
+
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        List {
+            row(title: "My Templates", isSelected: selection == nil) {
+                selection = nil
+                dismiss()
+            }
+            ForEach(folderChoices, id: \.self) { folder in
+                row(title: folder, isSelected: selection == folder) {
+                    selection = folder
+                    dismiss()
+                }
+            }
+        }
+        .navigationTitle("Folder")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func row(title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack {
+                Text(title)
+                    .foregroundStyle(Tokens.Colors.primaryText)
+                Spacer()
+                if isSelected {
+                    Image(systemName: "checkmark")
+                        .foregroundStyle(Tokens.Colors.accent)
+                }
+            }
+        }
+    }
+}
+
+/// Pushed (not presented) from `TemplateEditorView` — see the comment on its
+/// "New Folder…" `NavigationLink` for why this is a push rather than an
+/// `.alert`.
+private struct NewFolderScreen: View {
+    let onAdd: (String) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+
+    private var trimmedName: String {
+        name.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    var body: some View {
+        Form {
+            TextField("Folder Name", text: $name)
+        }
+        .navigationTitle("New Folder")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Add") {
+                    onAdd(trimmedName)
+                    dismiss()
+                }
+                .disabled(trimmedName.isEmpty)
             }
         }
     }
