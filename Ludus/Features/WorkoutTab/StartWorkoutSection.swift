@@ -9,6 +9,10 @@ import SwiftUI
 /// The in-progress workout is found by querying the store rather than by asking
 /// `WorkoutSession`, so a session survives the app being killed: an unfinished
 /// `Workout` is still there on the next launch and shows up here as "Resume".
+///
+/// This view only starts/resumes; it does not present the active-workout
+/// screen itself. That `fullScreenCover` lives on `WorkoutTabView` — see the
+/// comment there for why hosting it on a row here was unreliable.
 struct StartWorkoutSection: View {
     @Environment(\.modelContext) private var context
 
@@ -45,15 +49,6 @@ struct StartWorkoutSection: View {
             .onAppear {
                 if session.activeWorkoutID == nil, let workout = inProgress.first {
                     session.adopt(workout)
-                }
-            }
-            .fullScreenCover(isPresented: $session.isPresented) {
-                if let workout = activeWorkout {
-                    ActiveWorkoutView(workout: workout)
-                } else {
-                    // The workout vanished (finished or discarded elsewhere) —
-                    // there is nothing to log, so step back out.
-                    Color.clear.onAppear { session.minimize() }
                 }
             }
         }

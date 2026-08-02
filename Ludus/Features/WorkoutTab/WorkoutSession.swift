@@ -54,7 +54,7 @@ final class WorkoutSession {
     func start(template: WorkoutTemplate?, in context: ModelContext) -> Workout {
         if let existing = resolveActiveWorkout(in: context) {
             adopt(existing)
-            isPresented = true
+            presentSoon()
             return existing
         }
 
@@ -63,8 +63,24 @@ final class WorkoutSession {
         try? context.save()
 
         adopt(workout)
-        isPresented = true
+        presentSoon()
         return workout
+    }
+
+    /// Flips `isPresented` on the next run-loop turn rather than inline.
+    ///
+    /// `context.save()` above invalidates every `@Query` reading `Workout`,
+    /// including `StartWorkoutSection`'s — so the row that starts the workout
+    /// can be mid-re-render (Button swapping for the "Resume" row) in the very
+    /// same transaction that flips `isPresented`. `fullScreenCover` only fires
+    /// on an observed `false -> true` transition on a stable view; when that
+    /// transition lands in the same beat as the row's own diff, SwiftUI can
+    /// drop it and the cover never appears. Deferring costs one run-loop turn
+    /// — imperceptible — and lets the query-driven re-render settle first.
+    private func presentSoon() {
+        Task { @MainActor in
+            isPresented = true
+        }
     }
 
     /// Builds the workout graph for a template, or an empty session.
