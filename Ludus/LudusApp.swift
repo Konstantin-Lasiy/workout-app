@@ -28,6 +28,7 @@ struct LudusApp: App {
                 .environment(RestTimerController.shared)
                 .task {
                     installRestTimerHook()
+                    installWorkoutFinishHook()
                     await seedIfNeeded()
                 }
         }
@@ -42,6 +43,17 @@ struct LudusApp: App {
     private func installRestTimerHook() {
         RestTimerHook.handler = { seconds, exerciseName in
             RestTimerController.shared.start(seconds: seconds, exerciseName: exerciseName)
+        }
+    }
+
+    /// Wires the "workout finished" hook to the HealthKit integration.
+    /// `HealthKitService.export` no-ops on its own when HealthKit is
+    /// unavailable or the user has not enabled it, so this is safe to
+    /// install unconditionally.
+    @MainActor
+    private func installWorkoutFinishHook() {
+        WorkoutFinishHook.handler = { export in
+            await HealthKitService.shared.export(workout: export)
         }
     }
 

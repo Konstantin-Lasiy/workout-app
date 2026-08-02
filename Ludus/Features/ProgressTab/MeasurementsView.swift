@@ -348,13 +348,22 @@ struct MeasurementEditorView: View {
     @Environment(AppSettings.self) private var settings
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
+    private let healthKit = HealthKitService.shared
 
     @State private var text: String = ""
     @State private var date: Date = Date()
+    @State private var isImportingFromHealth = false
     @FocusState private var isFocused: Bool
 
     private var unitLabel: String {
         MeasurementFormat.unitLabel(for: type, displayUnit: settings.displayUnit)
+    }
+
+    /// Health only has bodyweight, so the import affordance only makes sense
+    /// for that measurement type — and only once the user has actually
+    /// turned the integration on.
+    private var canImportFromHealth: Bool {
+        type == .bodyweight && healthKit.isAvailable && healthKit.isEnabled
     }
 
     private var parsedDisplayValue: Double? {
@@ -377,6 +386,21 @@ struct MeasurementEditorView: View {
                     DatePicker("Date", selection: $date, in: ...Date(), displayedComponents: [.date, .hourAndMinute])
                 } header: {
                     Text(type.displayName)
+                }
+
+                if canImportFromHealth {
+                    Section {
+                        Button {
+                            Task { await importFromHealth() }
+                        } label: {
+                            if isImportingFromHealth {
+                                ProgressView()
+                            } else {
+                                Label("Use Latest from Health", systemImage: "heart.fill")
+                            }
+                        }
+                        .disabled(isImportingFromHealth)
+                    }
                 }
             }
             .navigationTitle(existing == nil ? "Log \(type.displayName)" : "Edit Entry")
@@ -418,7 +442,24 @@ struct MeasurementEditorView: View {
             )
         }
         try? modelContext.save()
+        if type == .bodyweight {
+            Task { await healthKit.saveBodyMass(kg: stored, date: date) }
+        }
         dismiss()
+    }
+
+    /// Pre-fills the editor from the latest Health body-mass sample. Leaves
+    /// the fields untouched if there is nothing to import — the button just
+    /// does nothing rather than showing an error for what is a routine case
+    /// (no Health data yet, permission not actually granted, etc).
+    private func importFromHealth() async {
+        isImportingFromHealth = true
+        defer { isImportingFromHealth = false }
+        guard let latest = await healthKit.fetchLatestBodyMass() else { return }
+        date = latest.date
+        text = MeasurementFormat.text(
+            latest.kg, type: type, displayUnit: settings.displayUnit, includeUnit: false
+        )
     }
 }
 

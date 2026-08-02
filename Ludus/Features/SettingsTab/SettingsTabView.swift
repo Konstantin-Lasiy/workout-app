@@ -8,6 +8,7 @@ import SwiftUI
 struct SettingsTabView: View {
     @Environment(AppSettings.self) private var settings
     @State private var showingPlateCalculator = false
+    private let healthKit = HealthKitService.shared
 
     var body: some View {
         NavigationStack {
@@ -104,13 +105,48 @@ struct SettingsTabView: View {
 
     private var healthSection: some View {
         Section {
-            // INTEGRATION: HealthKit
-            Toggle("Apple Health", isOn: .constant(false))
-                .disabled(true)
+            Toggle("Apple Health", isOn: healthKitEnabledBinding)
+                .disabled(!healthKit.isAvailable)
         } header: {
             Text("Health")
         } footer: {
-            Text("Connects at a later stage")
+            Text(healthFooterText)
+        }
+    }
+
+    /// Turning the toggle on both persists the preference and, the first
+    /// time, requests the system authorization sheet. iOS never reports
+    /// whether the user granted *read* access (only write, and only to the
+    /// app that requested it) — see `healthFooterText`.
+    private var healthKitEnabledBinding: Binding<Bool> {
+        Binding(
+            get: { healthKit.isEnabled },
+            set: { newValue in
+                healthKit.setEnabled(newValue)
+                if newValue {
+                    Task { await healthKit.requestAuthorization() }
+                }
+            }
+        )
+    }
+
+    private var healthFooterText: String {
+        guard healthKit.isAvailable else {
+            return "Health data is not available on this device."
+        }
+        guard healthKit.isEnabled else {
+            return "Sync finished workouts and body weight with Apple Health."
+        }
+        // Write authorization is the only status iOS will disclose; read
+        // access stays opaque by design, so this reports what actually
+        // happened on export rather than guessing at permission state.
+        switch healthKit.lastExportResult {
+        case .success:
+            return "Enabled. Your last workout export to Health succeeded."
+        case .failure(let message):
+            return "Enabled, but the last export to Health failed: \(message)"
+        case nil:
+            return "Enabled. Workouts and body weight will sync to Health from now on."
         }
     }
 

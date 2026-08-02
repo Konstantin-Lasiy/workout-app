@@ -205,8 +205,11 @@ final class WorkoutSession {
         WorkoutSequencing.renumber(workout.orderedExercises.filter { !$0.isDeleted })
         WorkoutSequencing.pruneEmptySupersetGroups(in: workout)
 
-        workout.finishedAt = .now
+        let finishedAt = Date.now
+        workout.finishedAt = finishedAt
         try? context.save()
+
+        WorkoutFinishHook.finished(workout.exportData(endDate: finishedAt))
 
         reset()
         return summary
