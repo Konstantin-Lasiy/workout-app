@@ -14,6 +14,10 @@ public final class AppSettings {
         public static let defaultRestSeconds = "com.lasiy.ludus.defaultRestSeconds"
         public static let plateInventories = "com.lasiy.ludus.plateInventories"
         public static let selectedInventoryID = "com.lasiy.ludus.selectedInventoryID"
+        /// Added by the Settings workstream; consumed by the rest-timer workstream at integration.
+        public static let restTimerSoundEnabled = "com.lasiy.ludus.restTimerSoundEnabled"
+        /// Added by the Settings workstream; consumed by the rest-timer workstream at integration.
+        public static let restTimerHapticsEnabled = "com.lasiy.ludus.restTimerHapticsEnabled"
     }
 
     public static let defaultRestSecondsFallback = 90
@@ -43,6 +47,9 @@ public final class AppSettings {
         self._plateInventories = inventories
         self._selectedInventoryID = defaults.string(forKey: Key.selectedInventoryID)
             ?? PlateInventory.standard(for: unit).id
+        // Absent key means "never set" rather than "off" — default both to on.
+        self._restTimerSoundEnabled = (defaults.object(forKey: Key.restTimerSoundEnabled) as? Bool) ?? true
+        self._restTimerHapticsEnabled = (defaults.object(forKey: Key.restTimerHapticsEnabled) as? Bool) ?? true
     }
 
     // MARK: - Display unit
@@ -69,6 +76,30 @@ public final class AppSettings {
             guard clamped != _defaultRestSeconds else { return }
             _defaultRestSeconds = clamped
             defaults.set(clamped, forKey: Key.defaultRestSeconds)
+        }
+    }
+
+    private var _restTimerSoundEnabled: Bool
+    /// Whether the rest timer plays a sound on completion. Persisted here;
+    /// wired up by the rest-timer workstream at integration.
+    public var restTimerSoundEnabled: Bool {
+        get { _restTimerSoundEnabled }
+        set {
+            guard newValue != _restTimerSoundEnabled else { return }
+            _restTimerSoundEnabled = newValue
+            defaults.set(newValue, forKey: Key.restTimerSoundEnabled)
+        }
+    }
+
+    private var _restTimerHapticsEnabled: Bool
+    /// Whether the rest timer fires haptics on completion. Persisted here;
+    /// wired up by the rest-timer workstream at integration.
+    public var restTimerHapticsEnabled: Bool {
+        get { _restTimerHapticsEnabled }
+        set {
+            guard newValue != _restTimerHapticsEnabled else { return }
+            _restTimerHapticsEnabled = newValue
+            defaults.set(newValue, forKey: Key.restTimerHapticsEnabled)
         }
     }
 
