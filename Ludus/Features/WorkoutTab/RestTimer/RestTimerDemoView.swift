@@ -6,6 +6,12 @@ import UserNotifications
 import ActivityKit
 #endif
 
+// DEBUG-only: a development harness with no navigation link anywhere in the
+// app, kept out of release builds entirely rather than merely unreachable —
+// the launch-argument entry point below has no business existing in a
+// shipped binary.
+#if DEBUG
+
 /// A standalone harness for the rest timer.
 ///
 /// The rest timer has no home yet — the Active Workout screen that will start
@@ -160,3 +166,5 @@ struct RestTimerDemoView: View {
     RestTimerDemoView()
         .environment(RestTimerController(defaults: UserDefaults(suiteName: "preview.restTimerDemo")!))
 }
+
+#endif
