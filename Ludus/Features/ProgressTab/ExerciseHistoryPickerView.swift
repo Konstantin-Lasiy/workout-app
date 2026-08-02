@@ -4,7 +4,7 @@ import SwiftUI
 
 /// Searchable list of the exercises that actually have history, most recently
 /// performed first. Picking one pushes its charts.
-struct ExercisePickerView: View {
+struct ExerciseHistoryPickerView: View {
     let entries: [ExerciseHistoryEntry]
     let names: [String: String]
 

@@ -127,7 +127,7 @@ struct ProgressTabView: View {
         Section("Exercises") {
             let entries = ProgressAggregator.exercisesWithHistory(in: sets)
             NavigationLink {
-                ExercisePickerView(
+                ExerciseHistoryPickerView(
                     entries: entries,
                     names: snapshot.exercises.mapValues(\.name)
                 )
