@@ -261,18 +261,22 @@ struct FinishWorkoutSheet: View {
                     }
                 }
 
-                Section {
-                    Button {
-                        onFinish()
-                    } label: {
-                        Text("Finish Workout")
-                            .fontWeight(.semibold)
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .listRowInsets(EdgeInsets())
-                    .listRowBackground(Color.clear)
+            }
+            // Pinned outside the List so it is visible at every detent — as a
+            // list row it sat below the fold at `.medium` and forced a drag
+            // up before the workout could be finished.
+            .safeAreaInset(edge: .bottom) {
+                Button {
+                    onFinish()
+                } label: {
+                    Text("Finish Workout")
+                        .fontWeight(.semibold)
+                        .frame(maxWidth: .infinity)
                 }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                .padding(.horizontal, Tokens.Spacing.lg)
+                .padding(.bottom, Tokens.Spacing.sm)
             }
             .navigationTitle("Finish")
             .navigationBarTitleDisplayMode(.inline)
