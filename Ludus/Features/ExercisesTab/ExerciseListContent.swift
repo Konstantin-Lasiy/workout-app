@@ -12,52 +12,81 @@ enum ExerciseListMode {
     case pick(selected: Set<String>, onToggle: (Exercise) -> Void)
 }
 
-/// Sectioned A-Z exercise list, filtered and sorted entirely by SwiftData.
+/// Sectioned A-Z exercise list, filtered by SwiftData and sorted/ranked in memory.
 ///
-/// The filter is captured at `init` and compiled into a single `#Predicate`,
-/// so search text, Body Part / Equipment membership and the archived toggle
-/// are all evaluated by the store's fetch — this never filters an in-memory
-/// array of all 1,324+ rows. Re-created each time the caller's filter state
-/// changes: `@Query`'s storage persists across the view's identity while
-/// `init` rebuilds the predicate, which is the standard SwiftData technique
-/// for a dynamic, filterable `@Query` (see WWDC23 "Meet SwiftData" / Apple's
-/// Backyard Birds sample).
+/// Body Part / Equipment membership and the archived toggle are compiled into
+/// a single `#Predicate`, so those are evaluated by the store's fetch. Search
+/// text is deliberately *not* in that predicate: token-aware ranking
+/// (`ExerciseSearch`) can't be expressed as a `#Predicate`, so it runs in
+/// memory over the (already filtered) fetch result — trivial at 1,324 rows.
+/// Re-created each time the caller's filter state changes: `@Query`'s storage
+/// persists across the view's identity while `init` rebuilds the predicate,
+/// which is the standard SwiftData technique for a dynamic, filterable
+/// `@Query` (see WWDC23 "Meet SwiftData" / Apple's Backyard Birds sample).
 struct ExerciseListContent: View {
     @Query private var exercises: [Exercise]
     let mode: ExerciseListMode
+    let sortOption: ExerciseSortOption
+    let usage: [String: ExerciseUsage]
+    let searchText: String
 
-    init(filter: ExerciseFilterState, mode: ExerciseListMode) {
-        let searchText = filter.searchText
+    init(
+        filter: ExerciseFilterState,
+        mode: ExerciseListMode,
+        sortOption: ExerciseSortOption = .alphabetical,
+        usage: [String: ExerciseUsage] = [:]
+    ) {
         let bodyParts = filter.bodyParts
         let equipment = filter.equipment
         let includeArchived = filter.includeArchived
 
         let predicate = #Predicate<Exercise> { exercise in
-            (searchText.isEmpty || exercise.name.localizedStandardContains(searchText))
-                && (bodyParts.isEmpty || bodyParts.contains(exercise.bodyPart))
+            (bodyParts.isEmpty || bodyParts.contains(exercise.bodyPart))
                 && (equipment.isEmpty || equipment.contains(exercise.equipment))
                 && (includeArchived || exercise.isArchived == false)
         }
+        // Sorted by name here regardless of `sortOption` — this is just the
+        // base fetch order; `rankedExercises` re-sorts in memory below for
+        // Most Used / Recent / search ranking, none of which `SortDescriptor`
+        // can express.
         _exercises = Query(
             filter: predicate,
             sort: [SortDescriptor(\Exercise.name, comparator: .localizedStandard)]
         )
         self.mode = mode
+        self.sortOption = sortOption
+        self.usage = usage
+        self.searchText = filter.searchText
     }
 
+    /// Sorted by the chosen option, then ranked by search match quality
+    /// (exact > substring > token) — a stable sort, so within each match tier
+    /// exercises keep the sort-option order. Empty search text is a no-op:
+    /// this is just the sorted list.
+    private var rankedExercises: [Exercise] {
+        let sorted = ExerciseUsageStats.sort(exercises, by: sortOption, usage: usage)
+        return ExerciseSearch.rank(sorted, query: searchText, nameForItem: \.name)
+    }
+
+    private var isSearching: Bool { !searchText.trimmingCharacters(in: .whitespaces).isEmpty }
+
     private var sections: [ExerciseSection] {
-        ExerciseSection.build(from: exercises)
+        ExerciseSection.build(from: rankedExercises)
     }
 
     var body: some View {
         Group {
-            if exercises.isEmpty {
+            if rankedExercises.isEmpty {
                 EmptyStateView(
                     title: "No Exercises Found",
                     systemImage: "magnifyingglass",
                     message: "Try a different search or clear your filters."
                 )
-            } else {
+            } else if sortOption == .alphabetical, !isSearching {
+                // A-Z sections only make sense over the unranked, purely
+                // alphabetical order. Once there's an active search query,
+                // match quality (exact/substring/token) drives the order
+                // instead, so the list goes flat — see the branch below.
                 let currentSections = sections
                 ScrollViewReader { proxy in
                     ZStack(alignment: .trailing) {
@@ -84,6 +113,16 @@ struct ExerciseListContent: View {
                         }
                     }
                 }
+            } else {
+                // Most Used / Recent, or any sort while actively searching:
+                // a flat list, no A-Z section index — the ordering has
+                // nothing to do with the alphabet.
+                List {
+                    ForEach(rankedExercises) { exercise in
+                        row(for: exercise)
+                    }
+                }
+                .listStyle(.plain)
             }
         }
     }

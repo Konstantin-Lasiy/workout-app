@@ -33,6 +33,8 @@ struct ExercisePickerView: View {
     @State private var showingNewExercise = false
     @State private var selectionOrder: [String] = []
     @State private var selectedByID: [String: Exercise] = [:]
+    @State private var usage: [String: ExerciseUsage] = [:]
+    @AppStorage("com.lasiy.ludus.exercisePicker.sortOption") private var sortOption = ExerciseSortOption.mostUsed
 
     var body: some View {
         NavigationStack {
@@ -40,7 +42,9 @@ struct ExercisePickerView: View {
                 ActiveFilterChipsView(filter: $filter)
                 ExerciseListContent(
                     filter: filter,
-                    mode: .pick(selected: Set(selectionOrder), onToggle: toggle)
+                    mode: .pick(selected: Set(selectionOrder), onToggle: toggle),
+                    sortOption: sortOption,
+                    usage: usage
                 )
             }
             .searchable(
@@ -53,6 +57,9 @@ struct ExercisePickerView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    ExerciseSortButton(sortOption: $sortOption)
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
@@ -80,6 +87,27 @@ struct ExercisePickerView: View {
                     }
                 }
             }
+            // Belt-and-suspenders with the nav-bar Done button above: that
+            // button sits in the toolbar, which the system can obscure or
+            // collapse while the search field has focus (the very bug this
+            // is fixing). A bottom-pinned bar is always reachable, keyboard
+            // up or down, search focused or not.
+            .safeAreaInset(edge: .bottom) {
+                if allowsMultiSelect, !selectionOrder.isEmpty {
+                    Button {
+                        finish()
+                    } label: {
+                        Text(addButtonTitle)
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .padding(.horizontal, Tokens.Spacing.lg)
+                    .padding(.top, Tokens.Spacing.sm)
+                    .padding(.bottom, Tokens.Spacing.sm)
+                    .background(.bar)
+                }
+            }
             .sheet(isPresented: $showingFilters) {
                 ExerciseFilterSheet(filter: $filter, vocabulary: vocabulary)
             }
@@ -91,11 +119,20 @@ struct ExercisePickerView: View {
             .task {
                 vocabulary = ExerciseVocabulary.load(context: modelContext)
             }
+            .onAppear { refreshUsage() }
         }
     }
 
     private var doneTitle: String {
         selectionOrder.isEmpty ? "Done" : "Done (\(selectionOrder.count))"
+    }
+
+    private var addButtonTitle: String {
+        "Add \(selectionOrder.count) Exercise\(selectionOrder.count == 1 ? "" : "s")"
+    }
+
+    private func refreshUsage() {
+        usage = (try? ExerciseUsageStats.load(in: modelContext)) ?? [:]
     }
 
     private func toggle(_ exercise: Exercise) {
