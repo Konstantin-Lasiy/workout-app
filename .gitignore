@@ -16,3 +16,7 @@ Assets/exercise-media/
 
 # Personal training data (public repo — keep local)
 strong_workouts.csv
+
+# Local build output and agent worktrees
+build/
+.claude/worktrees/
