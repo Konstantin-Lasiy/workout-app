@@ -32,7 +32,10 @@ struct ExerciseSortButton: View {
             Label("Sort", systemImage: "arrow.up.arrow.down")
         }
         .popover(isPresented: $isPresented) {
-            List {
+            // A fixed VStack, not a List: a List inside a popover insists on
+            // being scrollable even when its three rows fit, and the popover
+            // then sizes to the List's ideal height rather than its content.
+            VStack(alignment: .leading, spacing: 0) {
                 ForEach(ExerciseSortOption.allCases) { option in
                     Button {
                         sortOption = option
@@ -47,12 +50,18 @@ struct ExerciseSortButton: View {
                                     .foregroundStyle(Tokens.Colors.accent)
                             }
                         }
+                        .padding(.horizontal, Tokens.Spacing.md)
+                        .frame(height: 44)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    if option != ExerciseSortOption.allCases.last {
+                        Divider()
                     }
                 }
             }
-            .listStyle(.plain)
+            .frame(width: 220)
             .presentationCompactAdaptation(.popover)
-            .frame(minWidth: 220, idealHeight: CGFloat(ExerciseSortOption.allCases.count) * 44)
         }
     }
 }
