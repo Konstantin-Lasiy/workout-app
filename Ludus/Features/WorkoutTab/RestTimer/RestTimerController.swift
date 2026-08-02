@@ -280,11 +280,21 @@ public final class RestTimerController {
     // MARK: - Haptics & app state
 
     private func playCompletionHaptic() {
+        guard hapticsEnabled else { return }
         #if canImport(UIKit) && !os(watchOS)
         let generator = UINotificationFeedbackGenerator()
         generator.prepare()
         generator.notificationOccurred(.success)
         #endif
+    }
+
+    /// Reads the Settings-tab toggle directly out of the same `UserDefaults`
+    /// store rather than depending on `AppSettings` itself — this controller
+    /// is a singleton constructed before the SwiftUI environment exists, so it
+    /// cannot receive `AppSettings` any other way. Absent key means "never
+    /// set", which defaults to on, matching `AppSettings`'s own default.
+    private var hapticsEnabled: Bool {
+        (defaults.object(forKey: AppSettings.Key.restTimerHapticsEnabled) as? Bool) ?? true
     }
 
     private var isAppActive: Bool {

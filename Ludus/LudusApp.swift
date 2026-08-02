@@ -25,9 +25,24 @@ struct LudusApp: App {
         WindowGroup {
             RootTabView()
                 .environment(settings)
-                .task { await seedIfNeeded() }
+                .environment(RestTimerController.shared)
+                .task {
+                    installRestTimerHook()
+                    await seedIfNeeded()
+                }
         }
         .modelContainer(modelContainer)
+    }
+
+    /// Wires the active-workout screen's "set completed" hook to the app's
+    /// single rest timer. Installed once, early, so every set completion for
+    /// the rest of the process's life starts a real countdown instead of the
+    /// no-op default.
+    @MainActor
+    private func installRestTimerHook() {
+        RestTimerHook.handler = { seconds, exerciseName in
+            RestTimerController.shared.start(seconds: seconds, exerciseName: exerciseName)
+        }
     }
 
     /// Loads the bundled exercise library on first launch, and again whenever

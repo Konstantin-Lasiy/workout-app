@@ -105,14 +105,12 @@ struct ActiveWorkoutView: View {
             Button("Keep Logging", role: .cancel) {}
         }
         .sheet(isPresented: $addingExercises) {
-            ExercisePickerSheet(mode: .add) { picked in
+            ExercisePickerView(allowsMultiSelect: true) { picked in
                 add(picked)
             }
         }
         .sheet(item: $replacing) { target in
-            ExercisePickerSheet(
-                mode: .replace(currentName: target.exercise?.name ?? target.exerciseID)
-            ) { picked in
+            ExercisePickerView(allowsMultiSelect: false) { picked in
                 if let replacement = picked.first { replace(target, with: replacement) }
             }
         }
@@ -145,6 +143,7 @@ struct ActiveWorkoutView: View {
                 session.finish(in: context)
             }
         }
+        .restTimerPresentation()
     }
 
     // MARK: - Chrome

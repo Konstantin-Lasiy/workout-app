@@ -1,4 +1,5 @@
 import Foundation
+import LudusCore
 import UserNotifications
 
 /// Local notification for "rest is over".
@@ -53,7 +54,12 @@ enum RestTimerNotifications {
         } else {
             content.body = "Time for your next set."
         }
-        content.sound = .default
+        // Absent key means "never set", which defaults to on — same rule
+        // `AppSettings` applies when it reads this key itself.
+        let soundEnabled = (UserDefaults.standard.object(
+            forKey: AppSettings.Key.restTimerSoundEnabled
+        ) as? Bool) ?? true
+        content.sound = soundEnabled ? .default : nil
         // Rest timers are the definition of time-sensitive: the alert is
         // worthless a few minutes late, and it should pierce a Focus.
         content.interruptionLevel = .timeSensitive
