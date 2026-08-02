@@ -4,7 +4,9 @@ A native iOS workout tracker — a personal replacement for the Strong app.
 
 Log workouts set by set, build reusable templates, track personal records and
 body measurements, and browse a 1,324-exercise library with animated
-demonstrations. iPhone only, portrait, iOS 26+.
+demonstrations. A rest timer with a Live Activity and local notification runs
+between sets, and history imports straight from a Strong CSV export. iPhone
+only, portrait, iOS 26+.
 
 Stock SwiftUI throughout: system controls, system navigation, system colours,
 Dynamic Type. There is no custom design system beyond
@@ -32,7 +34,7 @@ Command line:
 xcodebuild -project Ludus.xcodeproj -scheme Ludus \
   -destination 'platform=iOS Simulator,name=iPhone 17' build
 
-cd Packages/LudusCore && swift test    # 114 tests, no simulator needed
+cd Packages/LudusCore && swift test    # 334 tests, no simulator needed
 ```
 
 ## Architecture
