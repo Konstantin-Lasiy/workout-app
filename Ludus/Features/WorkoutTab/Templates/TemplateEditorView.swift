@@ -110,8 +110,10 @@ struct TemplateEditorView: View {
                 }
             }
             .sheet(isPresented: $isPickingExercise) {
-                TemplateExercisePickerView { exercise in
-                    exercises.append(DraftExercise(exerciseID: exercise.id, exerciseName: exercise.name))
+                ExercisePickerView(allowsMultiSelect: true) { picked in
+                    for exercise in picked {
+                        exercises.append(DraftExercise(exerciseID: exercise.id, exerciseName: exercise.name))
+                    }
                 }
             }
             .alert("New Folder", isPresented: $isAddingFolder) {

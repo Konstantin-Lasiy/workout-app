@@ -13,8 +13,7 @@ struct TemplatePreviewView: View {
     @Environment(AppSettings.self) private var settings
 
     @State private var isEditing = false
-    @State private var startedWorkout: Workout?
-    @State private var isShowingStartConfirmation = false
+    @State private var conflictingWorkout: Workout?
 
     var body: some View {
         NavigationStack {
@@ -60,21 +59,41 @@ struct TemplatePreviewView: View {
         .sheet(isPresented: $isEditing) {
             TemplateEditorView(existingTemplate: template)
         }
-        .sheet(isPresented: $isShowingStartConfirmation) {
-            if let startedWorkout {
-                StartWorkoutConfirmationView(workout: startedWorkout) {
-                    isShowingStartConfirmation = false
-                    dismiss()
-                }
+        .alert(
+            "Workout In Progress",
+            isPresented: Binding(
+                get: { conflictingWorkout != nil },
+                set: { if !$0 { conflictingWorkout = nil } }
+            ),
+            presenting: conflictingWorkout
+        ) { workout in
+            Button("Resume Current Workout") {
+                WorkoutSession.shared.adopt(workout)
+                WorkoutSession.shared.resume()
+                conflictingWorkout = nil
+                dismiss()
             }
+            Button("Cancel", role: .cancel) { conflictingWorkout = nil }
+        } message: { workout in
+            Text("Finish or discard \u{201C}\(workout.name)\u{201D} before starting \u{201C}\(template.name)\u{201D}.")
         }
     }
 
+    /// `WorkoutSession.start(template:in:)` silently resumes whatever is
+    /// already running rather than starting this template, so a workout in
+    /// progress is checked for directly against the store first — the session
+    /// singleton alone is not enough evidence, since it may not have adopted
+    /// the store's in-progress workout yet this launch (e.g. the Workout tab
+    /// has not been visited). Finding one surfaces the choice instead of
+    /// quietly ignoring the tap.
     private func startWorkout() {
-        let workout = Workout.make(from: template, in: modelContext)
-        try? modelContext.save()
-        startedWorkout = workout
-        isShowingStartConfirmation = true
+        let descriptor = FetchDescriptor<Workout>(predicate: #Predicate<Workout> { $0.finishedAt == nil })
+        if let existing = try? modelContext.fetch(descriptor).first {
+            conflictingWorkout = existing
+            return
+        }
+        WorkoutSession.shared.start(template: template, in: modelContext)
+        dismiss()
     }
 }
 
