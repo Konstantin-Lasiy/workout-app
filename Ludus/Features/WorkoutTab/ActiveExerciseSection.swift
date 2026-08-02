@@ -84,8 +84,6 @@ struct ActiveExerciseSection: View {
     private var header: some View {
         HStack(spacing: Tokens.Spacing.md) {
             Button {
-                // INTEGRATION: ExerciseLibrary — push the library's exercise
-                // detail (instructions, history, PRs) once that screen exists.
                 exerciseActions.openDetail(exercise)
             } label: {
                 HStack(spacing: Tokens.Spacing.md) {

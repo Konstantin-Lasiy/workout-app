@@ -31,6 +31,7 @@ struct ActiveWorkoutView: View {
 
     @State private var addingExercises = false
     @State private var replacing: WorkoutExercise?
+    @State private var detailExercise: Exercise?
     @State private var supersetAnchor: WorkoutExercise?
     @State private var reordering = false
     @State private var rpeTarget: WorkoutSet?
@@ -81,6 +82,9 @@ struct ActiveWorkoutView: View {
             .safeAreaInset(edge: .bottom, spacing: 0) { keypadInset }
             .animation(.snappy(duration: 0.2), value: focus?.setID)
             .animation(.snappy(duration: 0.2), value: focus?.field)
+            .navigationDestination(item: $detailExercise) { exercise in
+                ExerciseDetailView(exercise: exercise)
+            }
         }
         .task { refreshPrevious() }
         .onChange(of: exercises.map(\.exerciseID)) { _, _ in refreshPrevious() }
@@ -404,10 +408,8 @@ struct ActiveWorkoutView: View {
                 save()
             },
             reorder: { reordering = true },
-            openDetail: { _ in
-                // INTEGRATION: ExerciseLibrary — push the exercise detail screen
-                // (instructions, history, charts) when the Library workstream
-                // lands it. Deliberately inert for now rather than half-built.
+            openDetail: { workoutExercise in
+                detailExercise = workoutExercise.exercise
             }
         )
     }
