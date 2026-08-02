@@ -168,7 +168,7 @@ struct ActiveExerciseSection: View {
             Text("SET")
                 .frame(width: SetRowMetrics.badge)
             Text("PREVIOUS")
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity)
             Text(unit.shortName.uppercased())
                 .frame(width: SetRowMetrics.weight)
             Text("REPS")
@@ -292,7 +292,7 @@ struct SetRow: View {
                             .foregroundStyle(.indigo)
                     }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -308,7 +308,7 @@ struct SetRow: View {
                         .foregroundStyle(.indigo)
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity)
         }
     }
 
