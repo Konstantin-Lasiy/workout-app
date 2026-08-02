@@ -331,15 +331,19 @@ struct StrongImportApplyTests {
         let preview = try StrongImportEngine
             .preview(file: file, context: context)
             .resolving("Sandbag Zaddle", as: .createCustom)
-        var updates: [(Int, Int)] = []
+        // The callback is @Sendable, so collect through a reference box.
+        final class Recorder: @unchecked Sendable {
+            var updates: [(completed: Int, total: Int)] = []
+        }
+        let recorder = Recorder()
         _ = try StrongImportEngine.apply(
             file: file,
             resolutions: preview.resolutions,
             context: context,
-            progress: { completed, total in updates.append((completed, total)) }
+            progress: { completed, total in recorder.updates.append((completed, total)) }
         )
-        #expect(updates.map(\.0) == [1, 2, 3])
-        #expect(updates.allSatisfy { $0.1 == 3 })
+        #expect(recorder.updates.map(\.completed) == [1, 2, 3])
+        #expect(recorder.updates.allSatisfy { $0.total == 3 })
     }
 }
 

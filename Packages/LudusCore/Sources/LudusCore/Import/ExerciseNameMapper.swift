@@ -52,7 +52,7 @@ public struct ExerciseNameMapper: Sendable {
     public static let suggestionLimit = 6
 
     /// One library exercise, reduced to what matching needs.
-    public struct Entry: Sendable, Hashable {
+    public struct Entry: Sendable, Hashable, Identifiable {
         public let id: String
         public let name: String
 

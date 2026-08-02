@@ -99,13 +99,14 @@ public enum StrongImportEngine {
     /// already imported. Safe to call repeatedly with the same input.
     ///
     /// - Parameter progress: called with (completed, total) workouts as the
-    ///   import advances, on the caller's actor.
+    ///   import advances. `@Sendable` because the natural caller runs the write
+    ///   on a background context and forwards progress to the main actor.
     @discardableResult
     public static func apply(
         file: StrongImportFile,
         resolutions: [String: ExerciseResolution],
         context: ModelContext,
-        progress: ((Int, Int) -> Void)? = nil
+        progress: (@Sendable (Int, Int) -> Void)? = nil
     ) throws -> StrongImportResult {
         var existing = try importedSignatures(in: context)
         var library: [String: Exercise] = [:]
