@@ -43,6 +43,8 @@ targets:
     dependencies:
       - package: LudusCore
       - package: LudusUI
+      # Embeds the widget extension, which hosts the rest-timer Live Activity.
+      - target: LudusWidgets
 
     settings:
       base:
@@ -74,6 +76,48 @@ targets:
         UIRequiredDeviceCapabilities:
           - armv7
         ITSAppUsesNonExemptEncryption: false
+        # Required before ActivityKit will let the app request the rest-timer
+        # Live Activity. It is the *app's* key, not the extension's.
+        NSSupportsLiveActivities: true
+
+  # WidgetKit extension. Its only content today is the rest-timer Live Activity;
+  # Home Screen widgets would join the same bundle later.
+  LudusWidgets:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "26.0"
+
+    sources:
+      - path: LudusWidgets
+      # The ActivityAttributes contract is compiled into both the app and the
+      # extension — ActivityKit encodes it on one side and decodes it on the
+      # other, so there is one file and two copies of the type.
+      - path: Ludus/Features/WorkoutTab/RestTimer/Shared/RestTimerActivityAttributes.swift
+      # Shared so the Live Activity picks up the same accent colour as the app.
+      - path: Ludus/Resources/Assets.xcassets
+
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.lasiy.ludus.widgets
+        PRODUCT_NAME: LudusWidgets
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: LudusWidgets/Info.plist
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        TARGETED_DEVICE_FAMILY: "1"
+        SKIP_INSTALL: YES
+        CODE_SIGN_STYLE: Automatic
+        SWIFT_EMIT_LOC_STRINGS: YES
+
+    info:
+      path: LudusWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: Ludus
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
 
 schemes:
   Ludus:
