@@ -91,8 +91,7 @@ struct SettingsTabView: View {
     private var dataSection: some View {
         Section("Data") {
             NavigationLink {
-                // INTEGRATION: link StrongImportView (Import workstream)
-                StrongImportDestinationStub()
+                StrongImportView()
             } label: {
                 Label("Import from Strong", systemImage: "square.and.arrow.down")
             }
@@ -131,20 +130,6 @@ struct SettingsTabView: View {
         let version = info?["CFBundleShortVersionString"] as? String ?? "—"
         let build = info?["CFBundleVersion"] as? String ?? "—"
         return "\(version) (\(build))"
-    }
-}
-
-/// Placeholder destination until the Import workstream's `StrongImportView`
-/// replaces it. Lives here (not in `Import/`) so this file compiles standalone
-/// without depending on that workstream's territory.
-private struct StrongImportDestinationStub: View {
-    var body: some View {
-        EmptyStateView(
-            title: "Import from Strong",
-            systemImage: "square.and.arrow.down",
-            message: "Strong CSV import is coming soon."
-        )
-        .navigationTitle("Import from Strong")
     }
 }
 
