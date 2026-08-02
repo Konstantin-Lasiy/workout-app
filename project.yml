@@ -46,6 +46,14 @@ targets:
       # Embeds the widget extension, which hosts the rest-timer Live Activity.
       - target: LudusWidgets
 
+    # HealthKit capability. XcodeGen writes this out as Ludus/Ludus.entitlements
+    # and wires CODE_SIGN_ENTITLEMENTS — unsigned on the simulator is fine.
+    entitlements:
+      path: Ludus/Ludus.entitlements
+      properties:
+        com.apple.developer.healthkit: true
+        com.apple.developer.healthkit.access: []
+
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.lasiy.ludus
@@ -79,6 +87,8 @@ targets:
         # Required before ActivityKit will let the app request the rest-timer
         # Live Activity. It is the *app's* key, not the extension's.
         NSSupportsLiveActivities: true
+        NSHealthShareUsageDescription: "Ludus reads your body weight from Apple Health."
+        NSHealthUpdateUsageDescription: "Ludus saves your workouts and body weight to Apple Health."
 
   # WidgetKit extension. Its only content today is the rest-timer Live Activity;
   # Home Screen widgets would join the same bundle later.

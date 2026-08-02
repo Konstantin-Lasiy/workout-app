@@ -18,6 +18,10 @@ public final class AppSettings {
         public static let restTimerSoundEnabled = "com.lasiy.ludus.restTimerSoundEnabled"
         /// Added by the Settings workstream; consumed by the rest-timer workstream at integration.
         public static let restTimerHapticsEnabled = "com.lasiy.ludus.restTimerHapticsEnabled"
+        /// Whether the HealthKit integration is turned on. Owned and read
+        /// directly by `HealthKitService` (app target) — kept here only so
+        /// the raw key string has one home, matching the other keys above.
+        public static let healthKitEnabled = "com.lasiy.ludus.healthKitEnabled"
     }
 
     public static let defaultRestSecondsFallback = 90
