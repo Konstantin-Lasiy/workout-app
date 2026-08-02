@@ -59,10 +59,21 @@ struct ActiveExerciseSection: View {
         exercise.exercise?.name ?? exercise.exerciseID
     }
 
+    /// Notes stay hidden until the exercise has one or the user asks via the
+    /// ⋯ menu — an always-visible empty field on every card is noise.
+    @State private var showNotesField = false
+    @FocusState private var notesFocused: Bool
+
+    private var notesVisible: Bool {
+        showNotesField || !(exercise.notes ?? "").isEmpty
+    }
+
     var body: some View {
         Section {
             header
-            notesField
+            if notesVisible {
+                notesField
+            }
             columnHeader
             ForEach(Array(sets.enumerated()), id: \.element.persistentModelID) { index, set in
                 SetRow(
@@ -118,6 +129,12 @@ struct ActiveExerciseSection: View {
 
             Menu {
                 Button("Add Set", systemImage: "plus") { exerciseActions.addSet(exercise) }
+                if !notesVisible {
+                    Button("Add Note", systemImage: "note.text") {
+                        showNotesField = true
+                        notesFocused = true
+                    }
+                }
                 Button("Replace Exercise", systemImage: "arrow.triangle.2.circlepath") {
                     exerciseActions.replace(exercise)
                 }
@@ -149,7 +166,7 @@ struct ActiveExerciseSection: View {
 
     private var notesField: some View {
         TextField(
-            "Add notes",
+            "Add note",
             text: Binding(
                 get: { exercise.notes ?? "" },
                 set: { exercise.notes = $0.isEmpty ? nil : $0 }
@@ -158,7 +175,8 @@ struct ActiveExerciseSection: View {
         )
         .font(Tokens.TypeStyle.rowSubtitle)
         .lineLimit(1...4)
-        .accessibilityLabel("Notes for \(exerciseName)")
+        .focused($notesFocused)
+        .accessibilityLabel("Note for \(exerciseName)")
     }
 
     // MARK: - Sets
